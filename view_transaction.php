@@ -111,6 +111,26 @@ $transactions = $stmt->fetchAll(PDO::FETCH_ASSOC);
         .balance { color: blue; font-weight: bold; }
         .amount-income { color: green; font-weight: bold; }
         .amount-expense { color: red; font-weight: bold; }
+        .chart-container {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            margin-top: 40px;
+            flex-wrap: wrap;
+        }
+        .chart-wrapper {
+            width: 45%;
+            min-width: 300px;
+            margin-bottom: 20px;
+        }
+        .chart-wrapper h3 {
+            text-align: center;
+            margin-bottom: 10px;
+        }
+        canvas {
+            max-width: 100%;
+            height: 300px !important;
+        }
     </style>
 </head>
 <body>
@@ -176,6 +196,123 @@ $transactions = $stmt->fetchAll(PDO::FETCH_ASSOC);
     </div>
 
     <p><a href="dashboard.php">Back to Dashboard</a></p>
+
+    <!-- Charts Section -->
+    <div class="chart-container">
+        <div class="chart-wrapper">
+            <h3>Income vs Expense vs Balance</h3>
+            <canvas id="barChart"></canvas>
+        </div>
+        <div class="chart-wrapper">
+            <h3>Income vs Expense Distribution</h3>
+            <canvas id="pieChart"></canvas>
+        </div>
+    </div>
 </div>
+
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    // Get the data from PHP
+    const totalIncome = <?= $total_income ?>;
+    const totalExpense = <?= $total_expense ?>;
+    const balance = <?= $balance ?>;
+
+    // Bar Chart: Income vs Expense vs Balance
+    const barCtx = document.getElementById('barChart').getContext('2d');
+    const barChart = new Chart(barCtx, {
+        type: 'bar',
+        data: {
+            labels: ['Income', 'Expense', 'Balance'],
+            datasets: [{
+                label: 'Amount (₹)',
+                data: [totalIncome, totalExpense, balance],
+                backgroundColor: [
+                    'rgba(76, 175, 80, 0.8)',
+                    'rgba(244, 67, 54, 0.8)',
+                    balance >= 0 ? 'rgba(33, 150, 243, 0.8)' : 'rgba(255, 152, 0, 0.8)'
+                ],
+                borderColor: [
+                    'rgba(76, 175, 80, 1)',
+                    'rgba(244, 67, 54, 1)',
+                    balance >= 0 ? 'rgba(33, 150, 243, 1)' : 'rgba(255, 152, 0, 1)'
+                ],
+                borderWidth: 2
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: false
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return '₹' + context.parsed.y.toLocaleString('en-IN');
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        callback: function(value) {
+                            return '₹' + value.toLocaleString('en-IN');
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    // Pie Chart: Income vs Expense (only show if both values exist)
+    const pieCtx = document.getElementById('pieChart').getContext('2d');
+    
+    // Check if we have data to show
+    if (totalIncome > 0 || totalExpense > 0) {
+        const pieChart = new Chart(pieCtx, {
+            type: 'pie',
+            data: {
+                labels: ['Income', 'Expense'],
+                datasets: [{
+                    data: [totalIncome, totalExpense],
+                    backgroundColor: [
+                        'rgba(76, 175, 80, 0.8)',
+                        'rgba(244, 67, 54, 0.8)'
+                    ],
+                    borderColor: [
+                        'rgba(76, 175, 80, 1)',
+                        'rgba(244, 67, 54, 1)'
+                    ],
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                const total = totalIncome + totalExpense;
+                                const percentage = ((context.parsed / total) * 100).toFixed(1);
+                                return context.label + ': ₹' + context.parsed.toLocaleString('en-IN') + ' (' + percentage + '%)';
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    } else {
+        // Show message if no data
+        pieCtx.fillStyle = '#666';
+        pieCtx.font = '16px Arial';
+        pieCtx.textAlign = 'center';
+        pieCtx.fillText('No transaction data available', pieCtx.canvas.width/2, pieCtx.canvas.height/2);
+    }
+</script>
 </body>
 </html>
